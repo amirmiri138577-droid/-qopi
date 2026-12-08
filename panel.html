@@ -1,0 +1,55 @@
+<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Railway Exit</title>
+<style>
+:root{--bg:#f3f5f4;--c:#fff;--t:#17201d;--m:#66726d;--b:#dde3e0;--a:#0f766e;--ok:#15803d;--er:#b91c1c}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1413;--c:#162120;--t:#e6eeeb;--m:#93a29c;--b:#26352f;--a:#2dd4bf;--ok:#4ade80;--er:#f87171}}
+*{box-sizing:border-box}body{margin:0 auto;max-width:720px;padding:14px;background:var(--bg);color:var(--t);font:15px/1.7 Vazirmatn,Tahoma,system-ui,sans-serif}
+h1{font-size:19px;margin:6px 0 14px}h2{font-size:15px;margin:0 0 10px}
+section{background:var(--c);border:1px solid var(--b);border-radius:10px;padding:14px;margin-bottom:12px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.g{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.k{color:var(--m);font-size:13px}.v{font-size:18px;font-weight:600}
+button,input{font:inherit;border-radius:8px;border:1px solid var(--b);background:var(--bg);color:var(--t);padding:7px 12px}
+button{cursor:pointer}button.p{background:var(--a);border-color:var(--a);color:#fff}button.d{color:var(--er)}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--a);outline-offset:2px}
+input{flex:1;min-width:0}textarea,pre{width:100%;direction:ltr;text-align:left;font:12px/1.5 ui-monospace,monospace;background:var(--bg);border:1px solid var(--b);border-radius:8px;padding:8px;color:var(--t)}
+pre{max-height:200px;overflow:auto;margin:0;white-space:pre-wrap}.cl{padding:8px 0;border-top:1px solid var(--b)}.cl:first-of-type{border:0}
+.ok{color:var(--ok)}.er{color:var(--er)}code{direction:ltr;unicode-bidi:embed;font-size:12px;color:var(--m)}
+#app,#out{display:none}
+</style></head><body>
+<h1>خروجی Railway</h1>
+<section id="lg"><h2>ورود</h2><div class="row"><input id="u" placeholder="نام کاربری" autocomplete="username"><input id="pw" type="password" placeholder="رمز" autocomplete="current-password"><button class="p" id="go">ورود</button></div><div id="le" class="er"></div></section>
+<div id="app">
+<section><h2>وضعیت</h2><div class="g">
+<div><div class="k">Xray</div><div class="v" id="st">-</div></div><div><div class="k">مدت اجرا</div><div class="v" id="up">-</div></div>
+<div><div class="k">اتصال فعال</div><div class="v" id="ac">0</div></div><div><div class="k">دانلود / آپلود</div><div class="v" id="tr">-</div></div></div>
+<div class="row" style="margin-top:10px"><button class="p" id="test">تست خروجی</button><button id="rs">ری‌استارت Xray</button><button id="lo">خروج از پنل</button></div>
+<div id="tr2" style="margin-top:8px"></div></section>
+<section><h2>کلاینت‌ها</h2><div id="cls"></div><div class="row" style="margin-top:10px"><input id="nn" placeholder="نام کلاینت جدید"><button id="add">افزودن</button></div>
+<div id="out" style="margin-top:10px"><div class="k">این بخش را در Core Config پاسارگاد، داخل outbounds و بالاتر از بقیه بگذارید:</div><textarea id="ot" rows="12" readonly></textarea><button class="p" id="cp" style="margin-top:6px">کپی</button></div></section>
+<section><h2>مسیر WebSocket</h2><div class="row"><code id="pa"></code><button id="np">ساخت مسیر جدید</button></div><div class="k">با تغییر مسیر، outbound پاسارگاد را دوباره کپی کنید.</div></section>
+<section><h2>لاگ Xray</h2><pre id="lg2"></pre></section></div>
+<script>
+const $=s=>document.querySelector(s),T=(e,t)=>{e.textContent=t};
+const api=async(m,u,b)=>{const r=await fetch(u,{method:m,headers:{'content-type':'application/json','x-req':'1'},body:b?JSON.stringify(b):undefined});if(r.status===401){show(0);throw 0}return r.json()};
+const show=ok=>{$('#lg').style.display=ok?'none':'block';$('#app').style.display=ok?'block':'none'};
+const B=n=>n>1e9?(n/1e9).toFixed(2)+' GB':n>1e6?(n/1e6).toFixed(1)+' MB':(n/1e3).toFixed(0)+' KB';
+const D=ms=>{const s=ms/1e3|0;return(s/3600|0)+'h '+(s%3600/60|0)+'m'};
+async function login(){const r=await fetch('/api/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({user:$('#u').value,pass:$('#pw').value})});const j=await r.json();if(r.ok){$('#pw').value='';show(1);ref()}else T($('#le'),j.error||'خطا')}
+async function ref(){let s;try{s=await api('GET','/api/status')}catch{return}show(1);
+ const st=$('#st');T(st,s.running?'در حال اجرا':'متوقف');st.className='v '+(s.running?'ok':'er');
+ T($('#up'),s.running?D(s.uptime):'-');T($('#ac'),s.act);T($('#tr'),B(s.down)+' / '+B(s.up));T($('#pa'),s.path);
+ const L=$('#cls');L.replaceChildren();
+ s.clients.forEach(c=>{const d=document.createElement('div');d.className='cl row';const n=document.createElement('b');T(n,c.name);const i=document.createElement('code');T(i,c.id);i.style.flex='1';
+  const o=document.createElement('button');T(o,'خروجی پاسارگاد');o.onclick=async()=>{const j=await api('GET','/api/outbound?id='+c.id);$('#ot').value=JSON.stringify(j.outbound,null,2);$('#out').style.display='block'};
+  const x=document.createElement('button');T(x,'حذف');x.className='d';x.onclick=async()=>{if(confirm('حذف شود؟')){const j=await api('DELETE','/api/clients?id='+c.id);if(j.error)alert(j.error);ref()}};
+  d.append(n,i,o,x);L.append(d)});
+ T($('#lg2'),s.logs.join('\n')||'بدون لاگ')}
+$('#go').onclick=login;$('#pw').onkeydown=e=>e.key==='Enter'&&login();
+$('#lo').onclick=async()=>{await fetch('/api/logout',{method:'POST'});show(0)};
+$('#rs').onclick=async()=>{await api('POST','/api/restart');setTimeout(ref,1500)};
+$('#add').onclick=async()=>{await api('POST','/api/clients',{name:$('#nn').value});$('#nn').value='';setTimeout(ref,800)};
+$('#np').onclick=async()=>{if(confirm('مسیر عوض شود؟ کانفیگ‌های قبلی کار نمی‌کنند.')){await api('POST','/api/path');$('#out').style.display='none';setTimeout(ref,800)}};
+$('#cp').onclick=async()=>{await navigator.clipboard.writeText($('#ot').value);T($('#cp'),'کپی شد')};
+$('#test').onclick=async()=>{const e=$('#tr2');T(e,'در حال تست...');const r=await api('POST','/api/test');
+ T(e,(r.xray?'Xray آماده است. ':'Xray پاسخ نمی‌دهد. ')+(r.err||('آی‌پی خروجی: '+r.ip+' — '+[r.city,r.region,r.country].filter(Boolean).join('، ')+' — '+r.isp)))};
+setInterval(()=>$('#app').style.display==='block'&&ref(),3000);ref();
+</script></body></html>
